@@ -31,6 +31,10 @@ Xitter's public JSON API (`/api/v1`, documented at <https://xitter.online/api>) 
 4. **Run it once by hand** to check: Actions → *Post a soggy cat every hour* → **Run workflow** with `dry_run` ticked, then again unticked. The log shows the chosen file, the account, and the post URL.
 5. That's it. The schedule takes over. Nothing needs to stay running.
 
+### Keep the token out of the repository
+
+The token lives only in the `XITTER_TOKEN` secret, never in a file here — this works the same whether the repository is public or private. Anyone who can read the repo can read the code, but not the secret, and GitHub masks secret values in workflow logs. A public repo needs no other change: the workflow only runs on the schedule and on manual dispatch, so nobody can trigger it through a pull request, and forks never receive the secret. If the token ever leaks anyway, delete it at `<instance>/account/api` and make a new one — that is also how you revoke it for good.
+
 Optional repository **variables** (Settings → Secrets and variables → Actions → Variables tab):
 
 | Variable | Default | Meaning |
