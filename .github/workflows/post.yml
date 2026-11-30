@@ -35,7 +35,7 @@ jobs:
         env:
           XITTER_TOKEN: ${{ secrets.XITTER_TOKEN }}
           XITTER_BASE: ${{ vars.XITTER_BASE }}
-          CAPTION_TEMPLATE: ${{ vars.CAPTION_TEMPLATE }}
+          CAPTION_TEMPLATE: ${{ vars.CAPTION_TEMPLATE || '{name}' }}
           DRY_RUN: ${{ inputs.dry_run }}
         run: |
           if [ "$DRY_RUN" = "true" ]; then

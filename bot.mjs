@@ -105,7 +105,8 @@ async function request(method, path, { json, body, contentType } = {}) {
 				signal: AbortSignal.timeout(120_000),
 			});
 		} catch (err) {
-			if (attempt >= ATTEMPTS) throw new Error(`${method} ${path}: ${err.message}`);
+			const why = err.cause?.code ? `${err.message} (${err.cause.code})` : err.message;
+			if (attempt >= ATTEMPTS) throw new Error(`${method} ${apiBase}${path}: ${why}`);
 			await sleep(attempt * 2_000);
 			continue;
 		}
