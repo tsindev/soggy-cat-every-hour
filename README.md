@@ -6,7 +6,7 @@ Xitter's public JSON API (`/api/v1`, documented at <https://xitter.online/api>) 
 
 ## How it works
 
-- `.github/workflows/post.yml` runs `node bot.mjs` on the hour (`cron: "0 * * * *"`).
+- `.github/workflows/post.yml` runs `node bot.mjs` at minute 7 of every hour (`cron: "7 * * * *"`). Not minute 0: GitHub says the top of the hour is its busiest minute and queued runs can be dropped there.
 - The file for the hour comes from the clock: `hour % number of files`, over a sorted list of everything in `media/`. Every hour is the next picture, a skipped or delayed run never repeats one, and the rotation needs no history.
 - `state.json` remembers the last post only, so a second run in the same hour (a retry, or pressing **Run workflow** twice) is skipped instead of posting twice. The workflow commits it back so the memory survives.
 - JPG, PNG, GIF and WebP go up in one `POST /media` request when they are under 16 MiB. Video and bigger files use the documented chunked upload (`POST /media/uploads` → segments → finalize) and wait for the instance to finish converting.
@@ -55,6 +55,9 @@ node bot.mjs               # actually post
 ## Good to know
 
 - GitHub starts scheduled runs a few minutes late under load (occasionally more); the clock-based rotation means that changes only *when*, never *which* picture.
-- GitHub pauses schedules in repositories with no activity for 60 days. The workflow's state commit counts as activity, so it keeps itself alive.
+- The rotation wraps: after all 407 files it starts over at the first one, so a full cycle takes about 17 days. Add or remove files freely — the order is just the sorted file names.
+- In a public repository GitHub disables a schedule after 60 days without repository activity. The hourly state commit adds a commit every run, which should keep it alive, but GitHub doesn't spell out what counts as activity. If runs ever stop, `gh workflow list --all` shows `disabled_inactivity` and `gh workflow enable post.yml` (or the Actions tab's **Enable workflow**) turns it back on.
+- Failing runs are quiet: nothing pings you. The Actions tab and GitHub's own failed-run notifications (to whoever last edited the cron) are the record.
+- Delete the token or change your xitter password and every run fails until you set a new `XITTER_TOKEN`; the bot says `401 Send a personal token…` in the log when that happens.
 - To post less or more often, edit the `cron:` line — rotation follows the file count either way.
 - Every media file must be in the repository for Actions to see it. The folder is ~245 MB, which is fine for a normal GitHub repository.

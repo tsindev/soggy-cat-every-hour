@@ -2,9 +2,10 @@ name: Post a soggy cat every hour
 
 on:
   schedule:
-    # GitHub can start scheduled runs a few minutes late; the bot picks the
-    # file from the hour itself, so a late run still posts the right one.
-    - cron: "0 * * * *"
+    # Minute 7 rather than 0: GitHub warns that the top of the hour is its
+    # busiest minute and queued runs can be dropped there. The bot picks the
+    # file from the hour itself, so running at 7 posts the same picture as 0.
+    - cron: "7 * * * *"
   workflow_dispatch:
     inputs:
       dry_run:
