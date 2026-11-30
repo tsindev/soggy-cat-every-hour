@@ -1,8 +1,8 @@
 # SOGGY CAT EVERY HOUR
 
-Posts one picture or video from `media/` to [xitter.online](https://xitter.online) every hour, from GitHub Actions.
+Posts one picture or video from `media/` to [xitter.space](https://xitter.space) every hour, from GitHub Actions.
 
-Xitter's public JSON API (`/api/v1`, documented at <https://xitter.online/api>) is what the bot talks to: upload the file, then publish a post with `media_ids`. `bot.mjs` needs nothing but Node 20+.
+Xitter's public JSON API (`/api/v1`, documented at <https://xitter.space/api>) is what the bot talks to: upload the file, then publish a post with `media_ids`. `bot.mjs` needs nothing but Node 20+.
 
 ## How it works
 
@@ -20,7 +20,7 @@ Xitter's public JSON API (`/api/v1`, documented at <https://xitter.online/api>) 
    git init && git add -A && git commit -m "soggy cat every hour"
    gh repo create soggy-cat-every-hour --private --source=. --push
    ```
-2. **Make a token.** Sign in at <https://xitter.online>, open <https://xitter.online/account/api>, and create a token named e.g. `soggy cat bot` with **Read and write**. Copy the `xit_...` value — it is shown once.
+2. **Make a token.** Sign in at <https://xitter.space>, open <https://xitter.space/account/api>, and create a token named e.g. `soggy cat bot` with **Read and write**. Copy the `xit_...` value — it is shown once.
 3. **Store it as a repository secret** named `XITTER_TOKEN`:
 
    ```sh
@@ -39,7 +39,7 @@ Optional repository **variables** (Settings → Secrets and variables → Action
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `XITTER_BASE` | `https://xitter.online` | Another Xitter instance to post to |
+| `XITTER_BASE` | `https://xitter.space` | Another Xitter instance to post to |
 | `CAPTION_TEMPLATE` | `{name}` | Caption text; `{name}` is the file name. Set to empty for media-only posts |
 
 ## Running it locally

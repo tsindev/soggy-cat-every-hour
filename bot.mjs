@@ -2,8 +2,8 @@
 /**
  * SOGGY CAT EVERY HOUR
  *
- * Posts one picture or video from media/ to xitter.online through Xitter's
- * public JSON API (https://xitter.online/api documents it, /api/v1 is the base).
+ * Posts one picture or video from media/ to xitter.space through Xitter's
+ * public JSON API (https://xitter.space/api documents it, /api/v1 is the base).
  * One run posts one file; .github/workflows/post.yml runs it every hour.
  *
  * Which file goes out is read from the clock: the current hour index modulo the
@@ -14,7 +14,7 @@
  *
  * Env:
  *   XITTER_TOKEN      read-and-write token from <instance>/account/api (required)
- *   XITTER_BASE       instance address, default https://xitter.online
+ *   XITTER_BASE       instance address, default https://xitter.space
  *   MEDIA_DIR         folder of pictures and videos, default "media"
  *   STATE_FILE        where the last post is recorded, default "state.json"
  *   CAPTION_TEMPLATE  caption for each post; {name} is the file name without its
@@ -54,7 +54,7 @@ const force = flags.has("--force");
 
 const token = (process.env.XITTER_TOKEN ?? "").trim();
 const apiBase =
-	((process.env.XITTER_BASE ?? "").trim() || "https://xitter.online")
+	((process.env.XITTER_BASE ?? "").trim() || "https://xitter.space")
 		.replace(/\/+$/, "")
 		.replace(/\/api\/v1$/, "") + "/api/v1";
 const mediaDir = resolve(process.env.MEDIA_DIR || "media");
