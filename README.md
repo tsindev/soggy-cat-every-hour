@@ -1,0 +1,56 @@
+# SOGGY CAT EVERY HOUR
+
+Posts one picture or video from `media/` to [xitter.online](https://xitter.online) every hour, from GitHub Actions.
+
+Xitter's public JSON API (`/api/v1`, documented at <https://xitter.online/api>) is what the bot talks to: upload the file, then publish a post with `media_ids`. `bot.mjs` needs nothing but Node 20+.
+
+## How it works
+
+- `.github/workflows/post.yml` runs `node bot.mjs` on the hour (`cron: "0 * * * *"`).
+- The file for the hour comes from the clock: `hour % number of files`, over a sorted list of everything in `media/`. Every hour is the next picture, a skipped or delayed run never repeats one, and the rotation needs no history.
+- `state.json` remembers the last post only, so a second run in the same hour (a retry, or pressing **Run workflow** twice) is skipped instead of posting twice. The workflow commits it back so the memory survives.
+- JPG, PNG, GIF and WebP go up in one `POST /media` request when they are under 16 MiB. Video and bigger files use the documented chunked upload (`POST /media/uploads` → segments → finalize) and wait for the instance to finish converting.
+- The caption is the file name without its extension (`aww look at him.jpg` → "aww look at him"), with `(hq)`/`(uncropped)`/`(caption)` dropped and `_S` read as `'S`.
+
+## Setup
+
+1. **Put this folder on GitHub** and push it (public or private both work). If it isn't a repository yet:
+
+   ```sh
+   git init && git add -A && git commit -m "soggy cat every hour"
+   gh repo create soggy-cat-every-hour --private --source=. --push
+   ```
+2. **Make a token.** Sign in at <https://xitter.online>, open <https://xitter.online/account/api>, and create a token named e.g. `soggy cat bot` with **Read and write**. Copy the `xit_...` value — it is shown once.
+3. **Store it as a repository secret** named `XITTER_TOKEN`:
+
+   ```sh
+   gh secret set XITTER_TOKEN        # paste the token when asked
+   ```
+
+   Or Settings → Secrets and variables → Actions → New repository secret. Changing or resetting your xitter password revokes the token, so make a new one then.
+4. **Run it once by hand** to check: Actions → *Post a soggy cat every hour* → **Run workflow** with `dry_run` ticked, then again unticked. The log shows the chosen file, the account, and the post URL.
+5. That's it. The schedule takes over. Nothing needs to stay running.
+
+Optional repository **variables** (Settings → Secrets and variables → Actions → Variables tab):
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `XITTER_BASE` | `https://xitter.online` | Another Xitter instance to post to |
+| `CAPTION_TEMPLATE` | `{name}` | Caption text; `{name}` is the file name. Set to empty for media-only posts |
+
+## Running it locally
+
+```sh
+export XITTER_TOKEN=xit_...
+node bot.mjs --dry-run     # show the hour's file and caption, no network
+node bot.mjs               # actually post
+```
+
+`--force` posts even if `state.json` says this hour is done. `MEDIA_DIR`, `STATE_FILE` and `CAPTION_TEMPLATE` can be set to try other folders without touching the repo.
+
+## Good to know
+
+- GitHub starts scheduled runs a few minutes late under load (occasionally more); the clock-based rotation means that changes only *when*, never *which* picture.
+- GitHub pauses schedules in repositories with no activity for 60 days. The workflow's state commit counts as activity, so it keeps itself alive.
+- To post less or more often, edit the `cron:` line — rotation follows the file count either way.
+- Every media file must be in the repository for Actions to see it. The folder is ~245 MB, which is fine for a normal GitHub repository.

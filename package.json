@@ -1,0 +1,14 @@
+{
+  "name": "soggy-cat-every-hour",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Posts one picture or video from media/ to xitter.online every hour, on GitHub Actions.",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "post": "node bot.mjs",
+    "dry-run": "node bot.mjs --dry-run"
+  }
+}

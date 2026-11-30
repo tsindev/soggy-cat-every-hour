@@ -1,0 +1,56 @@
+name: Post a soggy cat every hour
+
+on:
+  schedule:
+    # GitHub can start scheduled runs a few minutes late; the bot picks the
+    # file from the hour itself, so a late run still posts the right one.
+    - cron: "0 * * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Only show which file would be posted"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: hourly-post
+  cancel-in-progress: false
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Post this hour's picture or video
+        env:
+          XITTER_TOKEN: ${{ secrets.XITTER_TOKEN }}
+          XITTER_BASE: ${{ vars.XITTER_BASE }}
+          CAPTION_TEMPLATE: ${{ vars.CAPTION_TEMPLATE }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          if [ "$DRY_RUN" = "true" ]; then
+            node bot.mjs --dry-run
+          else
+            node bot.mjs
+          fi
+
+      - name: Remember what was posted
+        run: |
+          if [ -z "$(git status --porcelain state.json)" ]; then
+            echo "state.json unchanged"
+            exit 0
+          fi
+          git config user.name "soggy-cat-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add state.json
+          git commit -m "state: posted at $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push || (git pull --rebase --autostash && git push)
