@@ -2,10 +2,13 @@ name: Post a soggy cat every hour
 
 on:
   schedule:
-    # Minute 7 rather than 0: GitHub warns that the top of the hour is its
-    # busiest minute and queued runs can be dropped there. The bot picks the
-    # file from the hour itself, so running at 7 posts the same picture as 0.
-    - cron: "7 * * * *"
+    # Four attempts per hour, none at minute 0: GitHub warns that the top of the
+    # hour is its busiest minute and queued runs can be dropped there. Four, not
+    # one, because the scheduler is best-effort and a slot can also fire late or
+    # be dropped outright. This cannot double-post: the bot keys state.json to
+    # the hour (not the run) and the concurrency group below stops two runs from
+    # overlapping, so attempts after the first are quick no-ops.
+    - cron: "7,22,37,52 * * * *"
   workflow_dispatch:
     inputs:
       dry_run:

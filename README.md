@@ -6,7 +6,7 @@ Xitter's public JSON API (`/api/v1`, documented at <https://xitter.space/api>) i
 
 ## How it works
 
-- `.github/workflows/post.yml` runs `node bot.mjs` at minute 7 of every hour (`cron: "7 * * * *"`). Not minute 0: GitHub says the top of the hour is its busiest minute and queued runs can be dropped there.
+- `.github/workflows/post.yml` runs `node bot.mjs` at minutes 7, 22, 37 and 52 of every hour (`cron: "7,22,37,52 * * * *"`). Not minute 0: GitHub says the top of the hour is its busiest minute and queued runs can be dropped there. Four attempts rather than one because the scheduler is best-effort — a slot can start late or be dropped entirely — and the bot still posts at most once per hour, so the extra attempts are cheap no-ops.
 - The file for the hour comes from the clock: `hour % number of files`, over a sorted list of everything in `media/`. Every hour is the next picture, a skipped or delayed run never repeats one, and the rotation needs no history.
 - `state.json` remembers the last post only, so a second run in the same hour (a retry, or pressing **Run workflow** twice) is skipped instead of posting twice. The workflow commits it back so the memory survives.
 - JPG, PNG, GIF and WebP go up in one `POST /media` request when they are under 16 MiB. Video and bigger files use the documented chunked upload (`POST /media/uploads` → segments → finalize) and wait for the instance to finish converting.
@@ -57,6 +57,7 @@ node bot.mjs               # actually post
 - GitHub starts scheduled runs a few minutes late under load (occasionally more); the clock-based rotation means that changes only *when*, never *which* picture.
 - The rotation wraps: after all 407 files it starts over at the first one, so a full cycle takes about 17 days. Add or remove files freely — the order is just the sorted file names.
 - In a public repository GitHub disables a schedule after 60 days without repository activity. The hourly state commit adds a commit every run, which should keep it alive, but GitHub doesn't spell out what counts as activity. If runs ever stop, `gh workflow list --all` shows `disabled_inactivity` and `gh workflow enable post.yml` (or the Actions tab's **Enable workflow**) turns it back on.
+- A schedule slot can fire late or not at all; GitHub documents this as best-effort behaviour with no upper bound on the delay and no replay of a dropped slot. The next slot in the hour covers it, and if a whole hour is lost the rotation just skips that file — it never repeats one.
 - Failing runs are quiet: nothing pings you. The Actions tab and GitHub's own failed-run notifications (to whoever last edited the cron) are the record.
 - Delete the token or change your xitter password and every run fails until you set a new `XITTER_TOKEN`; the bot says `401 Send a personal token…` in the log when that happens.
 - To post less or more often, edit the `cron:` line — rotation follows the file count either way.
