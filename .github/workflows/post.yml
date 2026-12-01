@@ -30,6 +30,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Read the newest state, not the commit this run was created from.
+      # A dispatch that waits behind another run is pinned to the older SHA, so
+      # without this it sees stale state.json and posts the same file again
+      # (which is what produced two posts at 02:16 on 2026-12-01).
+      - name: Use the newest state
+        run: |
+          git fetch --quiet origin main
+          git reset --hard --quiet FETCH_HEAD
+
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
