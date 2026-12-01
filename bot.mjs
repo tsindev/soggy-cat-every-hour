@@ -6,11 +6,12 @@
  * public JSON API (https://xitter.space/api documents it, /api/v1 is the base).
  * One run posts one file; .github/workflows/post.yml runs it every hour.
  *
- * Which file goes out is read from the clock: the current hour index modulo the
- * number of files, over a sorted list. A delayed or skipped run therefore never
- * repeats a picture, and nothing has to be committed for the rotation to work.
- * state.json only remembers the last post so a second run in the same hour is
- * skipped instead of posting twice.
+ * Which file goes out is random but never repeats until everything has been
+ * posted once: the file list is shuffled once with a fixed seed (so every run
+ * agrees on the order without storing it), and state.json remembers how far
+ * down that shuffled order we are. A delayed or skipped run just moves on to the
+ * next file. state.json also keys the last post to the hour, so a second run in
+ * the same hour is skipped instead of posting twice.
  *
  * Env:
  *   XITTER_TOKEN      read-and-write token from <instance>/account/api (required)
@@ -29,6 +30,10 @@ import { existsSync } from "node:fs";
 import { basename, extname, resolve } from "node:path";
 
 const HOUR_MS = 60 * 60 * 1000;
+// Fixed seed for the shuffle: the order is random-looking but identical on every
+// machine and every run, so the cursor in state.json means the same thing
+// everywhere. Change it to reshuffle the whole cycle.
+const ORDER_SEED = 0x50c0ffee;
 const SIMPLE_UPLOAD_MAX = 16 * 1024 * 1024; // the API's whole-body request limit
 const SEGMENT_BYTES = 5 * 1024 * 1024; // the API's per-segment limit
 const PROCESSING_TIMEOUT_MS = 6 * 60 * 1000;
@@ -183,6 +188,25 @@ async function upload(file, bytes, mime) {
 	return settle({ ...(done?.data ?? {}), media_id: id });
 }
 
+// Seeded Fisher-Yates (mulberry32): a shuffled order that does not depend on
+// the sorted file names, so the posts do not run in alphabetical clumps.
+function shuffled(files) {
+	let seed = ORDER_SEED >>> 0;
+	const random = () => {
+		seed = (seed + 0x6d2b79f5) >>> 0;
+		let t = seed;
+		t = Math.imul(t ^ (t >>> 15), t | 1);
+		t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+		return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+	};
+	const order = files.slice();
+	for (let i = order.length - 1; i > 0; i--) {
+		const j = Math.floor(random() * (i + 1));
+		[order[i], order[j]] = [order[j], order[i]];
+	}
+	return order;
+}
+
 async function readState() {
 	if (!existsSync(stateFile)) return null;
 	try {
@@ -207,15 +231,28 @@ async function main() {
 		.sort();
 	if (!files.length) throw new Error(`No pictures or videos in ${mediaDir}`);
 
+	const order = shuffled(files);
+	const state = await readState();
+
+	// Where we are in the shuffled order. Older state files only named the last
+	// file, so start right after it instead of risking a repeat.
+	let cursor;
+	if (Number.isInteger(state?.cursor)) {
+		cursor = ((state.cursor % order.length) + order.length) % order.length;
+	} else if (state?.file) {
+		const last = order.indexOf(state.file);
+		cursor = last < 0 ? 0 : (last + 1) % order.length;
+	} else {
+		cursor = 0;
+	}
+
 	const slot = Math.floor(Date.now() / HOUR_MS);
-	const index = ((slot % files.length) + files.length) % files.length;
-	const file = files[index];
+	const file = order[cursor];
 	const filePath = resolve(mediaDir, file);
 	const mime = MIME[extname(file).toLowerCase()];
 	const size = (await stat(filePath)).size;
 	const text = caption(file);
 
-	const state = await readState();
 	if (!force && state?.slot === slot) {
 		console.log(`Already posted ${state.file} this hour (${state.at}). Nothing to do.`);
 		return;
@@ -245,7 +282,19 @@ async function main() {
 
 	await writeFile(
 		stateFile,
-		JSON.stringify({ slot, file, mediaId: String(media.media_id), postId: String(posted.id), url: posted.url ?? null, at: new Date().toISOString() }, null, "\t") + "\n",
+		JSON.stringify(
+			{
+				slot,
+				cursor: (cursor + 1) % order.length,
+				file,
+				mediaId: String(media.media_id),
+				postId: String(posted.id),
+				url: posted.url ?? null,
+				at: new Date().toISOString(),
+			},
+			null,
+			"\t",
+		) + "\n",
 	);
 	console.log(`Posted ${file} → ${posted.url ?? `id ${posted.id}`}`);
 }
